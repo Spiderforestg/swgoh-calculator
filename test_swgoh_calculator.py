@@ -1,30 +1,33 @@
-from swgoh_comlink import SwgohComlink
-import os
+from swgoh_calculator import calculateDropRate, calculateDaysLeft, shardsNeeded
+from pytest import approx
+import pytest
 
-# Enter in terminal to activate comlink
-# source .venv/bin/activate
+def test_calculateDropRate():
+    unit = ['r5-d4', 4, 'LightSide', 'unknown', False]
+    unit2 = ['echo', 7, 'LightSide', 'unknown', True]
+    unit3 = ['captain han solo', 2, 'Cantina', 'unknown', True]
 
-# Enter in terminal to start Comlink Server
-# sudo docker start swgoh-comlink
+    assert calculateDropRate(unit) == 1.65
+    assert calculateDropRate(unit2) == 3.3
+    assert calculateDropRate(unit3) == 6.7
 
-ALLY_CODE = 737667144  # Replace with the player's ally code
 
-def clear_screen() -> None:
-    os.system("clear" if os.name == "nt" else "clear")
+def test_calculateDaysLeft():
+    assert calculateDaysLeft(3.3, 1, 230) == 35
+    assert calculateDaysLeft(6.7, 0, 100) == 15
+    assert calculateDaysLeft(1.65, 5, 2) == 1
+    assert calculateDaysLeft(3.3, 3, 0) == 0
+    assert calculateDaysLeft(6.7, 0, 0) == 0
 
-with SwgohComlink(url="http://localhost:3200") as comlink:
-    player = comlink.get_player(allycode=ALLY_CODE)
 
-    print("Player name:", player.get("name"))
-    print("Guild ID:", player.get("guildId"))
-    print("Guild Name:", player.get("guildName"))
-    print("Galactic Power:", player.get("galacticPower"))
+def test_shardsNeeded():
+    assert shardsNeeded(7, 10) == 0
+    assert shardsNeeded(7, 0) == 0
+    assert shardsNeeded(6, 50) == 50
+    assert shardsNeeded(5, 1) == 184
+    assert shardsNeeded(4, 23) == 227
+    assert shardsNeeded(3, 330) == 0
+    assert shardsNeeded(2, 0) == 305
+    assert shardsNeeded(4, 742) == 0
 
-    print(player.keys())
-
-import json
-
-with open("player_data.json", "w") as file:
-
-    json.dump([], file)
-    json.dump(player, file, indent=4)
+pytest.main(["-v", "--tb=line", "-rN", __file__])
