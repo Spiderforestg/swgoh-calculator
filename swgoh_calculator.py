@@ -15,7 +15,7 @@ from colorama import Fore, init
 import math
 
 # Paste in terminal before running program
-# source .venv/bin/activate
+# source venv/bin/activate
 
 # Enter in terminal to start Comlink Server
 # sudo docker start swgoh-comlink
@@ -95,7 +95,6 @@ def gameData(comlink):
     for unit in units:
         id = unit.get("baseId")
         nameKey = unit.get("nameKey")
-
         if id not in characterNames:
             characterNames[id] = nameKey
 
@@ -197,9 +196,6 @@ def fetchCampaignData(comlink):
                              "rewards": rewards, "combatType": combatType}
 
     return campaignData
-
-
-
 
 
 def userRoster(player, characterDict, materialDict, campaignDict):
@@ -388,50 +384,68 @@ def main():
 
     ally_code = input('Enter Ally Code\n> ')
 
-    if ally_code == '1':
+    if ally_code == 'demo':
         ally_code = 737667144
 
-    print(Fore.YELLOW + 'Loading Game Data')
+    try:
+        print(Fore.YELLOW + 'Loading Game Data')
 
-    with SwgohComlink(url="http://localhost:3200") as comlink:
-        player = comlink.get_player(allycode=ally_code)
+        with SwgohComlink(url="http://localhost:3200") as comlink:
+            player = comlink.get_player(allycode=ally_code)
 
-        characterNames = gameData(comlink)
-        print(Fore.YELLOW + 'Running localization Data')
-        localizationNames = localizationData(comlink)
-        print(Fore.YELLOW + 'Fetching Material Data')
-        materialData = fetchMaterialData(comlink)
-        print(Fore.YELLOW + 'Fetching Campaign Data')
-        campaignData = fetchCampaignData(comlink)
+            characterNames = gameData(comlink)
+            print(Fore.YELLOW + 'Running localization Data')
+            localizationNames = localizationData(comlink)
+            print(Fore.YELLOW + 'Fetching Material Data')
+            materialData = fetchMaterialData(comlink)
+            print(Fore.YELLOW + 'Fetching Campaign Data')
+            campaignData = fetchCampaignData(comlink)
 
-    print(Fore.YELLOW + 'Collecting Player Data')
-    characterDictionary = createCharacterDictionary(localizationNames, characterNames)
-    roster = userRoster(player, characterDictionary, materialData, campaignData)
+        print(Fore.YELLOW + 'Collecting Player Data')
+        characterDictionary = createCharacterDictionary(localizationNames, characterNames)
+        roster = userRoster(player, characterDictionary, materialData, campaignData)
 
-    print(Fore.GREEN + 'Data Loaded')
+        print(Fore.GREEN + 'Data Loaded')
 
-    player_name = player.get("name")
+        player_name = player.get("name")
 
-    print(f'\nWelcome {player_name}!')
-    choice = input("Enter character Name\n> ").lower().strip()
+        print(f'\nWelcome {player_name}!')
 
-    chosenUnit = retrieveUnit(roster, choice)
+        repeat = ""
+        while repeat != 'quit':
 
-    # chosenUnit[name, starLevel, arenaType, missionLocation, accelerated]
-    name = chosenUnit[0].capitalize()
-    starLevel = chosenUnit[1]
-    arenaType = chosenUnit[2]
-    accelerated = chosenUnit[4]
+            try:
+        
+                choice = input("\nEnter character Name\n> ").lower().strip()
 
-    print(f'\n{name}:\n{starLevel} stars')
-    shards = int(input('\nEnter current shard count:  '))
-    refreshes = int(input('Enter amount of refreshes used: '))
+                chosenUnit = retrieveUnit(roster, choice)
 
-    shardsLeft = shardsNeeded(starLevel, shards)
-    dropRate = calculateDropRate(chosenUnit)
-    daysLeft = calculateDaysLeft(dropRate, refreshes, shardsLeft)
+                # chosenUnit[name, starLevel, arenaType, missionLocation, accelerated]
+                name = chosenUnit[0].capitalize()
+                starLevel = chosenUnit[1]
+                arenaType = chosenUnit[2]
+                accelerated = chosenUnit[4]
 
-    print(f"\nArena Type: {arenaType}\nAccelerated: {accelerated}\n\nDays left to unlock with {refreshes} refreshes: {daysLeft}")
+                print(f'\n{name}:\n{starLevel} stars')
+                shards = int(input('\nEnter current shard count:  '))
+                refreshes = int(input('Enter amount of refreshes used: '))
+
+                shardsLeft = shardsNeeded(starLevel, shards)
+                dropRate = calculateDropRate(chosenUnit)
+                daysLeft = calculateDaysLeft(dropRate, refreshes, shardsLeft)
+
+                print(f"\nArena Type: {arenaType}\nAccelerated: {accelerated}\n\nDays left to unlock with {refreshes} refreshes: {daysLeft}")
+
+                repeat = input(f"\n[Press any key to continue, or type 'quit' to quit the program]\n> ")
+
+            except TypeError as error:
+                print(Fore.LIGHTCYAN_EX + "Character Unit Could Not be Found")
+                repeat = input("Did you want to quit?\n(Type 'quit' to quit, press any key to continue)\n> ")
+            except ValueError as error:
+                print(Fore.LIGHTCYAN_EX + "Please enter a number for shards and refreshes")
+
+    except ValueError as error:
+        print(Fore.LIGHTCYAN_EX + "Could not find Ally Code")
 
 
 if __name__ == "__main__":
