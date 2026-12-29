@@ -13,6 +13,8 @@ Class:
 from swgoh_comlink import SwgohComlink
 from colorama import Fore, init
 import math
+from datetime import datetime
+import json
 
 # Paste in terminal before running program
 # source venv/bin/activate
@@ -50,6 +52,66 @@ def localizationData(comlink):
     return localizationDictionary
 
 
+def gameData(comlink):
+    """
+        Purpose:
+            Retrieve Game Data from swgoh
+    
+        parameters:
+            comlink: swgoh-comlink
+    
+        return:
+            character names dictionary using baseId and nameKey
+        """
+    characterNames = {}
+    today = datetime.now()
+
+    try:
+        with open('gameData.json', mode='r') as file:
+            gameData = json.load(file)
+
+        fileDate = datetime.strptime(gameData["date"], "%Y-%m-%d")
+
+        daysApart = (today - fileDate).days
+
+    except FileNotFoundError as error:
+        open('gameData.json', mode='x')
+        daysApart = 8
+
+    if daysApart > 7:
+        print(Fore.YELLOW + "Updating Game Data")
+        gameData = comlink.get_game_data(request_segment=3, include_pve_units=False)
+
+        units = gameData["units"]
+
+        savedData = {
+            "date": today.date().isoformat(),
+            "units": units
+        }
+
+        with open("gameData.json", mode='w') as file:
+            json.dump(savedData, file, indent=2)
+        
+        print(Fore.GREEN + "Game Data Up To Date")
+
+    else:
+        print(Fore.GREEN + "Game Data Up To Date")
+
+    #Update file
+
+    #if up to date
+
+    units = gameData["units"]
+
+    for unit in units:
+        id = unit.get("baseId")
+        nameKey = unit.get("nameKey")
+        if id not in characterNames:
+            characterNames[id] = nameKey
+
+    return characterNames
+
+
 def createCharacterDictionary(localizationData, characterData):
     """
         Purpose:
@@ -73,32 +135,6 @@ def createCharacterDictionary(localizationData, characterData):
             character_dictionary[baseId] = name
 
     return character_dictionary
-
-
-def gameData(comlink):
-    """
-        Purpose:
-            Retrieve Game Data from swgoh
-    
-        parameters:
-            comlink: swgoh-comlink
-    
-        return:
-            character names dictionary using baseId and nameKey
-        """
-    characterNames = {}
-
-    game_data = comlink.get_game_data(request_segment=3, include_pve_units=False)
-
-    units = game_data["units"]
-
-    for unit in units:
-        id = unit.get("baseId")
-        nameKey = unit.get("nameKey")
-        if id not in characterNames:
-            characterNames[id] = nameKey
-
-    return characterNames
 
 
 def fetchMaterialData(comlink):
@@ -338,7 +374,7 @@ def calculateDropRate(unit):
     
         return:
             drop rate
-        """
+    """
     arenaType = unit[2]
     accelerated = unit[4]
 
@@ -382,70 +418,70 @@ def main():
 
     # ally_code = 737667144
 
-    ally_code = input('Enter Ally Code\n> ')
+    with SwgohComlink(url="http://localhost:3200") as comlink:
+        while True:
+            ally_code = input('Enter Ally Code\n> ')
 
-    if ally_code == 'demo':
-        ally_code = 737667144
-
-    try:
-        print(Fore.YELLOW + 'Loading Game Data')
-
-        with SwgohComlink(url="http://localhost:3200") as comlink:
-            player = comlink.get_player(allycode=ally_code)
-
-            characterNames = gameData(comlink)
-            print(Fore.YELLOW + 'Running localization Data')
-            localizationNames = localizationData(comlink)
-            print(Fore.YELLOW + 'Fetching Material Data')
-            materialData = fetchMaterialData(comlink)
-            print(Fore.YELLOW + 'Fetching Campaign Data')
-            campaignData = fetchCampaignData(comlink)
-
-        print(Fore.YELLOW + 'Collecting Player Data')
-        characterDictionary = createCharacterDictionary(localizationNames, characterNames)
-        roster = userRoster(player, characterDictionary, materialData, campaignData)
-
-        print(Fore.GREEN + 'Data Loaded')
-
-        player_name = player.get("name")
-
-        print(f'\nWelcome {player_name}!')
-
-        repeat = ""
-        while repeat != 'quit':
+            if ally_code == 'demo':
+                    ally_code = 737667144
 
             try:
-        
-                choice = input("\nEnter character Name\n> ").lower().strip()
-
-                chosenUnit = retrieveUnit(roster, choice)
-
-                # chosenUnit[name, starLevel, arenaType, missionLocation, accelerated]
-                name = chosenUnit[0].capitalize()
-                starLevel = chosenUnit[1]
-                arenaType = chosenUnit[2]
-                accelerated = chosenUnit[4]
-
-                print(f'\n{name}:\n{starLevel} stars')
-                shards = int(input('\nEnter current shard count:  '))
-                refreshes = int(input('Enter amount of refreshes used: '))
-
-                shardsLeft = shardsNeeded(starLevel, shards)
-                dropRate = calculateDropRate(chosenUnit)
-                daysLeft = calculateDaysLeft(dropRate, refreshes, shardsLeft)
-
-                print(f"\nArena Type: {arenaType}\nAccelerated: {accelerated}\n\nDays left to unlock with {refreshes} refreshes: {daysLeft}")
-
-                repeat = input(f"\n[Press any key to continue, or type 'quit' to quit the program]\n> ")
-
-            except TypeError as error:
-                print(Fore.LIGHTCYAN_EX + "Character Unit Could Not be Found")
-                repeat = input("Did you want to quit?\n(Type 'quit' to quit, press any key to continue)\n> ")
+                player = comlink.get_player(allycode=ally_code)
+                break
             except ValueError as error:
-                print(Fore.LIGHTCYAN_EX + "Please enter a number for shards and refreshes")
+                print(Fore.LIGHTCYAN_EX + "Could not find Ally Code, Please Try Again")
 
-    except ValueError as error:
-        print(Fore.LIGHTCYAN_EX + "Could not find Ally Code")
+        print(Fore.YELLOW + 'Checking Game Data')
+        characterNames = gameData(comlink)
+        print(Fore.YELLOW + 'Running localization Data')
+        localizationNames = localizationData(comlink)
+        print(Fore.YELLOW + 'Fetching Material Data')
+        materialData = fetchMaterialData(comlink)
+        print(Fore.YELLOW + 'Fetching Campaign Data')
+        campaignData = fetchCampaignData(comlink)
+
+    print(Fore.YELLOW + 'Collecting Player Data')
+    characterDictionary = createCharacterDictionary(localizationNames, characterNames)
+    roster = userRoster(player, characterDictionary, materialData, campaignData)
+
+    print(Fore.GREEN + 'Data Loaded')
+
+    player_name = player.get("name")
+
+    print(f'\nWelcome {player_name}!')
+
+    repeat = ""
+    while repeat != 'quit':
+
+        try:
+    
+            choice = input("\nEnter character Name\n> ").lower().strip()
+
+            chosenUnit = retrieveUnit(roster, choice)
+
+            # chosenUnit[name, starLevel, arenaType, missionLocation, accelerated]
+            name = chosenUnit[0].capitalize()
+            starLevel = chosenUnit[1]
+            arenaType = chosenUnit[2]
+            accelerated = chosenUnit[4]
+
+            print(f'\n{name}:\n{starLevel} stars')
+            shards = int(input('\nEnter current shard count:  '))
+            refreshes = int(input('Enter amount of refreshes used: '))
+
+            shardsLeft = shardsNeeded(starLevel, shards)
+            dropRate = calculateDropRate(chosenUnit)
+            daysLeft = calculateDaysLeft(dropRate, refreshes, shardsLeft)
+
+            print(f"\nArena Type: {arenaType}\nAccelerated: {accelerated}\n\nDays left to unlock with {refreshes} refreshes: {daysLeft}")
+
+            repeat = input(f"\n[Press any key to continue, or type 'quit' to quit the program]\n> ")
+
+        except TypeError as error:
+            print(Fore.LIGHTCYAN_EX + "Character Unit Could Not be Found")
+            repeat = input("Did you want to quit?\n(Type 'quit' to quit, press any key to continue)\n> ")
+        except ValueError as error:
+            print(Fore.LIGHTCYAN_EX + "Please enter a number for shards and refreshes")
 
 
 if __name__ == "__main__":
